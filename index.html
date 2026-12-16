@@ -121,7 +121,7 @@
   const trainerParam = params.get("trainer") || "";
   const expParam = Number(params.get("exp") || 0);
 
-  window.onload = async () => {
+ window.onload = async () => {
     if (topicsParam && dateParam && timeParam && expParam) {
       if (Date.now() > expParam) {
         document.getElementById("expired-view").classList.remove("hidden");
@@ -135,12 +135,56 @@
       `;
       startCountdown(expParam);
       initSignaturePad();
-      await loadEmployees();
+      await loadSheetData();
     } else {
       document.getElementById("coordinator-view").classList.remove("hidden");
       document.getElementById("coord-date").valueAsDate = new Date();
+      await loadSheetData(); // Loads your Google Sheet 'Topics' list into the Coordinator checkboxes
     }
   };
+
+  async function loadSheetData() {
+    const statusEl = document.getElementById("status-msg");
+    const topicBox = document.getElementById("topic-list");
+    if (topicBox) topicBox.innerHTML = "<div style='color:#64748b;font-size:13px;'>Loading topics from Google Sheet...</div>";
+
+    try {
+      const res = await fetch(SCRIPT_URL);
+      const data = await res.json();
+
+      // Populate Employee Directory Datalist
+      employees = data.employees || [];
+      const datalist = document.getElementById("emp-list");
+      if (datalist) {
+        datalist.innerHTML = "";
+        employees.forEach(emp => {
+          const opt = document.createElement("option");
+          opt.value = emp.id;
+          opt.textContent = `${emp.id} - ${emp.name}`;
+          datalist.appendChild(opt);
+        });
+      }
+
+      // Populate Training Topics Checkboxes from Google Sheet
+      if (topicBox) {
+        const sheetTopics = (data.topics && data.topics.length > 0)
+          ? data.topics
+          : ["Fire Safety & Evacuation", "Access Control & Gate Procedures", "Emergency Response & First Aid"];
+        
+        topicBox.innerHTML = "";
+        sheetTopics.forEach((topic, idx) => {
+          const label = document.createElement("label");
+          label.className = "topic-item";
+          label.innerHTML = `<input type="checkbox" value="${topic.replace(/"/g, '&quot;')}" ${idx === 0 ? "checked" : ""} /> ${topic}`;
+          topicBox.appendChild(label);
+        });
+      }
+    } catch (e) {
+      console.error("Fetch error:", e);
+      if (statusEl) statusEl.innerText = "Error loading employee directory. Check Apps Script deployment permissions.";
+      if (topicBox) topicBox.innerHTML = "<div style='color:#b91c1c;font-size:13px;'>Could not load topics from Google Sheet. Check SCRIPT_URL & permissions.</div>";
+    }
+  }
 
   function addTopic() {
     const input = document.getElementById("custom-topic");
